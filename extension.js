@@ -45,13 +45,30 @@ function findStanChunks(document) {
       chunks.push({
         openingLine,
         sourceStartLine: openingLine + 1,
-        closingLine
+        closingLine,
+        header: document.lineAt(openingLine).text
       });
       openingLine = closingLine;
       break;
     }
   }
   return chunks;
+}
+
+function outputVariableFromHeader(header) {
+  const match = /\boutput\.var\s*=\s*(["'])(.*?)\1/.exec(header);
+  return match?.[2].trim() || undefined;
+}
+
+async function outputVariableForChunk(chunk) {
+  const configured = outputVariableFromHeader(chunk.header);
+  if (configured) return configured;
+  return vscode.window.showInputBox({
+    title: 'Compile Stan chunk into R session',
+    prompt: 'R object name for the compiled stanmodel (equivalent to knitr output.var)',
+    placeHolder: 'stan_model',
+    validateInput: (value) => value.trim() ? undefined : 'Enter an R object name.'
+  });
 }
 
 function extractStanSource(document, chunk) {
@@ -229,16 +246,90 @@ async function checkCurrentChunk(targetUri, targetLine) {
   }
 }
 
+async function compileIntoSession(targetUri, targetLine) {
+  const activeEditor = vscode.window.activeTextEditor;
+  if (!targetUri && !activeEditor) {
+    vscode.window.showErrorMessage('Open an R Markdown document first.');
+    return;
+  }
+
+  const document = targetUri
+    ? await vscode.workspace.openTextDocument(targetUri)
+    : activeEditor.document;
+  if (document.languageId !== 'rmd') {
+    vscode.window.showErrorMessage('Compile into R Session is available only in R Markdown (.Rmd) documents.');
+    return;
+  }
+
+  const line = Number.isInteger(targetLine) ? targetLine : activeEditor.selection.active.line;
+  const chunk = findStanChunk(document, line);
+  if (!chunk) {
+    vscode.window.showErrorMessage('Place the cursor inside a Stan fenced code chunk.');
+    return;
+  }
+
+  const outputVariable = await outputVariableForChunk(chunk);
+  if (!outputVariable) return;
+
+  const temporaryDirectory = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), TEMPORARY_DIRECTORY_PREFIX)
+  );
+  let sentToSession = false;
+  try {
+    const stanFile = path.join(temporaryDirectory, 'model.stan');
+    const sessionScript = path.join(temporaryDirectory, 'compile-into-session.R');
+    const temporaryDirectoryForR = temporaryDirectory.replace(/\\/g, '/');
+    const stanFileForR = stanFile.replace(/\\/g, '/');
+    const sessionScriptForR = sessionScript.replace(/\\/g, '/');
+    const script = `local({
+  temporary_directory <- ${JSON.stringify(temporaryDirectoryForR)}
+  on.exit(unlink(temporary_directory, recursive = TRUE, force = TRUE), add = TRUE)
+  stan_file <- normalizePath(${JSON.stringify(stanFileForR)}, winslash = "/", mustWork = TRUE)
+  if (!requireNamespace("rstan", quietly = TRUE)) {
+    stop("R package 'rstan' is not installed in this R session", call. = FALSE)
+  }
+  compiled_model <- rstan::stan_model(file = stan_file, auto_write = FALSE, verbose = FALSE)
+  assign(${JSON.stringify(outputVariable)}, compiled_model, envir = .GlobalEnv)
+  message(${JSON.stringify(`Compiled Stan model assigned to ${outputVariable}`)})
+})
+`;
+
+    await Promise.all([
+      fs.promises.writeFile(stanFile, extractStanSource(document, chunk), 'utf8'),
+      fs.promises.writeFile(sessionScript, script, 'utf8')
+    ]);
+
+    const sourceCommand = `source(${JSON.stringify(sessionScriptForR)}, echo = FALSE)`;
+    await vscode.commands.executeCommand('r.runSelection', sourceCommand);
+    sentToSession = true;
+    vscode.window.showInformationMessage(
+      `Sent Stan compilation to the active R session; result will be assigned to ${outputVariable}.`
+    );
+  } finally {
+    if (!sentToSession) await removeTemporaryDirectory(temporaryDirectory);
+  }
+}
+
 class StanChunkCodeLensProvider {
   provideCodeLenses(document) {
-    return findStanChunks(document).map((chunk) => {
+    return findStanChunks(document).flatMap((chunk) => {
       const range = new vscode.Range(chunk.openingLine, 0, chunk.openingLine, 0);
-      return new vscode.CodeLens(range, {
+      const checkLens = new vscode.CodeLens(range, {
         title: '$(check) Check with RStan',
         tooltip: 'Compile this Stan chunk with rstan::stan_model()',
         command: 'rmdStan.checkCurrentChunk',
         arguments: [document.uri, chunk.openingLine]
       });
+      const outputVariable = outputVariableFromHeader(chunk.header);
+      const compileLens = new vscode.CodeLens(checkLens.range, {
+        title: outputVariable
+          ? `$(play) Compile into R Session (${outputVariable})`
+          : '$(play) Compile into R Session',
+        tooltip: 'Compile this Stan chunk in the active R terminal and assign its stanmodel to output.var',
+        command: 'rmdStan.compileIntoSession',
+        arguments: [document.uri, chunk.openingLine]
+      });
+      return [checkLens, compileLens];
     });
   }
 }
@@ -249,6 +340,7 @@ function activate(context) {
     output,
     diagnostics,
     vscode.commands.registerCommand('rmdStan.checkCurrentChunk', checkCurrentChunk),
+    vscode.commands.registerCommand('rmdStan.compileIntoSession', compileIntoSession),
     vscode.languages.registerCodeLensProvider(
       { language: 'rmd' },
       new StanChunkCodeLensProvider()

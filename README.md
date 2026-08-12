@@ -44,6 +44,20 @@ This command is an editor-time check only. During a real render, knitr's built-i
 Stan engine remains authoritative and creates the `stanmodel` named by the
 chunk's `output.var` option in the render's R session.
 
+## Compile into the active R session
+
+Click **Compile into R Session** above a Stan chunk to compile it in the active
+R terminal managed by the VS Code R extension. If the chunk has
+`output.var="normal_model"`, the command assigns the compiled `stanmodel` to
+`normal_model` in `.GlobalEnv`, so later R chunks run in that session can use it.
+If `output.var` is absent, the extension asks for an object name.
+
+The Stan source is written to a temporary `.stan` file. A temporary R script is
+sent to the existing session with `r.runSelection`; it calls
+`rstan::stan_model(file = stan_file)`, assigns the result, and removes its own
+temporary directory with `on.exit()` on either success or R error. This command
+does not create a second R session.
+
 ## Supported chunk forms
 
 ````markdown

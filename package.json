@@ -13,25 +13,36 @@
   "main": "./extension.js",
   "activationEvents": [
     "onCommand:rmdStan.checkCurrentChunk",
+    "onCommand:rmdStan.compileIntoSession",
     "onLanguage:rmd"
   ],
   "extensionDependencies": [
-    "REditorSupport.r-syntax"
+    "REditorSupport.r-syntax",
+    "REditorSupport.r"
   ],
   "contributes": {
     "commands": [
       {
         "command": "rmdStan.checkCurrentChunk",
         "title": "R Markdown Stan: Check Current Chunk with RStan"
+      },
+      {
+        "command": "rmdStan.compileIntoSession",
+        "title": "R Markdown Stan: Compile Current Chunk into R Session"
       }
     ],
     "menus": {
       "editor/context": [
-        {
-          "command": "rmdStan.checkCurrentChunk",
-          "when": "editorLangId == rmd",
-          "group": "navigation"
-        }
+          {
+            "command": "rmdStan.checkCurrentChunk",
+            "when": "editorLangId == rmd",
+            "group": "navigation"
+          },
+          {
+            "command": "rmdStan.compileIntoSession",
+            "when": "editorLangId == rmd",
+            "group": "navigation"
+          }
       ]
     },
     "configuration": {
