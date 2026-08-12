@@ -1,0 +1,106 @@
+{
+  "name": "Stan",
+  "scopeName": "source.stan",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#block-keywords" },
+    { "include": "#control-keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#sampling" },
+    { "include": "#function-calls" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.stan", "match": "//.*$" },
+        {
+          "name": "comment.block.stan",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [{ "include": "#comments" }]
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.stan",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            { "name": "constant.character.escape.stan", "match": "\\\\(?:[\\\\\"nrt]|u[0-9A-Fa-f]{4})" }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.stan",
+          "match": "(?<![[:alnum:]_])(?:0[xX][0-9A-Fa-f]+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?![[:alnum:]_])"
+        }
+      ]
+    },
+    "block-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.section.stan",
+          "match": "\\b(?:transformed\\s+data|transformed\\s+parameters|generated\\s+quantities|data|parameters|model|functions)\\b"
+        }
+      ]
+    },
+    "control-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.stan",
+          "match": "\\b(?:break|continue|else|for|if|in|profile|reject|return|target|while)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.stan",
+          "match": "\\b(?:array|cholesky_factor_corr|cholesky_factor_cov|complex|complex_matrix|complex_row_vector|complex_vector|corr_matrix|cov_matrix|int|matrix|ordered|positive_ordered|real|row_stochastic_matrix|row_vector|simplex|sum_to_zero_vector|unit_vector|vector|void)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.stan",
+          "match": "\\b(?:false|inf|negative_infinity|not_a_number|positive_infinity|true)\\b"
+        }
+      ]
+    },
+    "sampling": {
+      "patterns": [
+        { "name": "keyword.operator.sampling.stan", "match": "~" },
+        {
+          "name": "support.function.distribution.stan",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?:_lpdf|_lpmf|_lcdf|_lccdf|_rng)\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "name": "support.function.stan",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "name": "keyword.operator.assignment.stan", "match": "(?:\\+=|-=|\\*=|/=|=)" },
+        { "name": "keyword.operator.comparison.stan", "match": "(?:==|!=|<=|>=|<|>)" },
+        { "name": "keyword.operator.logical.stan", "match": "(?:&&|\\|\\||!)" },
+        { "name": "keyword.operator.arithmetic.stan", "match": "(?:\\.\\*|\\./|\\^|%\\/|%|\\+|-|\\*|/)" }
+      ]
+    }
+  }
+}

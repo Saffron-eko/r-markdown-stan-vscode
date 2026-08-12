@@ -1,0 +1,35 @@
+---
+title: "Stan highlighting example"
+output: html_document
+---
+
+This Markdown text and the R chunk below should not use Stan highlighting.
+
+```{r}
+x <- rnorm(10)
+mean(x)
+```
+
+The following chunk should use Stan highlighting, including its knitr option.
+
+```{stan, output.var="fit"}
+data {
+  int<lower=0> N;
+  vector[N] y;
+}
+
+parameters {
+  real mu;
+  real<lower=0> sigma;
+}
+
+model {
+  mu ~ normal(0, 5);
+  sigma ~ exponential(1);
+  y ~ normal(mu, sigma);
+}
+
+generated quantities {
+  real y_rep = normal_rng(mu, sigma);
+}
+```
