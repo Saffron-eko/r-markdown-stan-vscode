@@ -1,18 +1,30 @@
 ---
-title: "Stan highlighting example"
+title: "R Markdown Stan workflow"
 output: html_document
 ---
 
-This Markdown text and the R chunk below should not use Stan highlighting.
+```{r setup}
+library(rstan)
 
-```{r}
-x <- rnorm(10)
-mean(x)
+options(mc.cores = parallel::detectCores())
+rstan_options(auto_write = TRUE)
 ```
 
-The following chunk should use Stan highlighting, including its knitr option.
+Create the data in R before compiling and sampling the model.
 
-```{stan, output.var="fit"}
+```{r data}
+set.seed(1234)
+N <- 100L
+y <- rnorm(N, mean = 2, sd = 0.5)
+
+stan_data <- list(N = N, y = y)
+```
+
+Use **Compile into R Session (normal_model)** above this chunk to make
+`normal_model` immediately available to later R chunks in the active VS Code R
+terminal. During Knit/Render, knitr creates the same object from `output.var`.
+
+```{stan, output.var="normal_model"}
 data {
   int<lower=0> N;
   vector[N] y;
@@ -32,4 +44,37 @@ model {
 generated quantities {
   real y_rep = normal_rng(mu, sigma);
 }
+```
+
+The following R chunk can use the compiled `stanmodel` in the same R session.
+The small iteration count keeps this example reasonably quick; increase it for
+real inference.
+
+```{r sampling, eval=FALSE}
+fit <- rstan::sampling(
+  normal_model,
+  data = stan_data,
+  chains = 2,
+  iter = 500,
+  seed = 1234
+)
+
+print(fit, pars = c("mu", "sigma"))
+```
+
+A second Stan chunk demonstrates that each model receives its own CodeLens and
+is assigned to its own `output.var`.
+
+```{stan, output.var="prior_model"}
+parameters {
+  real theta;
+}
+
+model {
+  theta ~ normal(0, 1);
+}
+```
+
+```{r inspect-second-model, eval=FALSE}
+inherits(prior_model, "stanmodel")
 ```
