@@ -4,6 +4,11 @@ Syntax highlighting and RStan compile checks for Stan code embedded in R Markdow
 only inside a Stan fenced code chunk, so R code and ordinary Markdown keep their
 normal highlighting.
 
+The extension depends on **R Syntax** (`REditorSupport.r-syntax`) for the `.Rmd`
+language grammar. R Syntax identifies R and Stan chunk boundaries; this extension
+provides the `source.stan` grammar used inside its Stan chunks. Ordinary `.md`
+documents are not modified.
+
 ## Check the current chunk with RStan
 
 The check command uses the same RStan installation and C++ toolchain that the
@@ -16,10 +21,11 @@ Requirements:
 - a working C++ toolchain for RStan, such as the matching RTools version on
   Windows.
 
-Place the cursor inside a Stan chunk and run **R Markdown Stan: Check Current
-Chunk with RStan** from the Command Palette or editor context menu. Compilation
-output appears in the **R Markdown Stan** Output channel, and recognized Stan
-line numbers are mapped back to diagnostics in the `.Rmd` document.
+Click **Check with RStan** above a Stan chunk, or place the cursor inside it and
+run **R Markdown Stan: Check Current Chunk with RStan** from the Command Palette
+or editor context menu. Each CodeLens targets its own chunk directly. Compilation
+output appears in the **R Markdown Stan** Output channel, and recognized Stan line
+numbers are mapped back to diagnostics in the `.Rmd` document.
 
 The check uses this pipeline:
 
@@ -53,26 +59,20 @@ model {
 }
 ```
 
-```stan
-generated quantities {
-  real y_rep = normal_rng(mu, sigma);
-}
-```
 ````
 
-Backtick and tilde fences of three or more characters are supported. A closing
-fence must match the opening fence.
+The R Markdown grammar supplied by R Syntax determines the supported fence forms.
 
 ## Run locally
 
 1. Open this folder in VS Code.
 2. Press `F5` and choose **Run Extension** if VS Code asks for a configuration.
-3. In the Extension Development Host, open [`examples/example.Rmd`](examples/example.Rmd).
+3. In the Extension Development Host, open `examples/example.Rmd` from the source checkout.
 4. Run **Developer: Inspect Editor Tokens and Scopes** from the Command Palette
    to inspect the applied `source.stan` scopes.
 
-Syntax highlighting uses TextMate grammar injection. The RStan check runs only
-when explicitly invoked.
+Syntax highlighting uses the R Markdown grammar's existing `source.stan` slot.
+The RStan check runs only when explicitly invoked.
 
 ## Package
 
@@ -83,10 +83,3 @@ vsce package
 ```
 
 Then install the generated `.vsix` with **Extensions: Install from VSIX...**.
-
-## Scope compatibility
-
-The injection targets the standard Markdown scopes `text.html.markdown` and
-`text.md`. If another R Markdown extension replaces the document grammar with a
-different root scope, add that scope to both `injectTo` in `package.json` and the
-`injectionSelector` in `syntaxes/stan-injection.tmLanguage.json`.

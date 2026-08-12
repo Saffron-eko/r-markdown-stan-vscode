@@ -8,6 +8,7 @@ const output = vscode.window.createOutputChannel('R Markdown Stan');
 const diagnostics = vscode.languages.createDiagnosticCollection('rmd-stan');
 const TEMPORARY_DIRECTORY_PREFIX = 'rmd-stan-';
 const STALE_TEMPORARY_DIRECTORY_AGE_MS = 24 * 60 * 60 * 1000;
+const STAN_CHUNK_OPENER = /^\s*(`{3,}|~{3,})\s*(?:\{\s*stan\b[^}]*\}|stan\b.*)$/i;
 
 const CHECK_SCRIPT = `args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 1L) {
@@ -27,25 +28,30 @@ function escapeRegExp(value) {
 }
 
 function findStanChunk(document, cursorLine) {
-  const opener = /^\s*(`{3,}|~{3,})\s*(?:\{\s*stan\b[^}]*\}|stan\b.*)$/i;
+  return findStanChunks(document).find(
+    (chunk) => cursorLine >= chunk.openingLine && cursorLine <= chunk.closingLine
+  );
+}
 
-  for (let openingLine = cursorLine; openingLine >= 0; openingLine -= 1) {
-    const match = opener.exec(document.lineAt(openingLine).text);
+function findStanChunks(document) {
+  const chunks = [];
+  for (let openingLine = 0; openingLine < document.lineCount; openingLine += 1) {
+    const match = STAN_CHUNK_OPENER.exec(document.lineAt(openingLine).text);
     if (!match) continue;
 
     const closingFence = new RegExp(`^\\s*${escapeRegExp(match[1])}\\s*$`);
     for (let closingLine = openingLine + 1; closingLine < document.lineCount; closingLine += 1) {
       if (!closingFence.test(document.lineAt(closingLine).text)) continue;
-      if (cursorLine > closingLine) return undefined;
-      return {
+      chunks.push({
         openingLine,
         sourceStartLine: openingLine + 1,
         closingLine
-      };
+      });
+      openingLine = closingLine;
+      break;
     }
-    return undefined;
   }
-  return undefined;
+  return chunks;
 }
 
 function extractStanSource(document, chunk) {
@@ -148,15 +154,22 @@ async function cleanupStaleTemporaryDirectories() {
   }
 }
 
-async function checkCurrentChunk() {
-  const editor = vscode.window.activeTextEditor;
-  if (!editor) {
+async function checkCurrentChunk(targetUri, targetLine) {
+  const activeEditor = vscode.window.activeTextEditor;
+  if (!targetUri && !activeEditor) {
     vscode.window.showErrorMessage('Open an R Markdown document first.');
     return;
   }
 
-  const document = editor.document;
-  const chunk = findStanChunk(document, editor.selection.active.line);
+  const document = targetUri
+    ? await vscode.workspace.openTextDocument(targetUri)
+    : activeEditor.document;
+  if (document.languageId !== 'rmd') {
+    vscode.window.showErrorMessage('The RStan chunk check is available only in R Markdown (.Rmd) documents.');
+    return;
+  }
+  const line = Number.isInteger(targetLine) ? targetLine : activeEditor.selection.active.line;
+  const chunk = findStanChunk(document, line);
   if (!chunk) {
     vscode.window.showErrorMessage('Place the cursor inside a Stan fenced code chunk.');
     return;
@@ -216,12 +229,30 @@ async function checkCurrentChunk() {
   }
 }
 
+class StanChunkCodeLensProvider {
+  provideCodeLenses(document) {
+    return findStanChunks(document).map((chunk) => {
+      const range = new vscode.Range(chunk.openingLine, 0, chunk.openingLine, 0);
+      return new vscode.CodeLens(range, {
+        title: '$(check) Check with RStan',
+        tooltip: 'Compile this Stan chunk with rstan::stan_model()',
+        command: 'rmdStan.checkCurrentChunk',
+        arguments: [document.uri, chunk.openingLine]
+      });
+    });
+  }
+}
+
 function activate(context) {
   void cleanupStaleTemporaryDirectories();
   context.subscriptions.push(
     output,
     diagnostics,
-    vscode.commands.registerCommand('rmdStan.checkCurrentChunk', checkCurrentChunk)
+    vscode.commands.registerCommand('rmdStan.checkCurrentChunk', checkCurrentChunk),
+    vscode.languages.registerCodeLensProvider(
+      { language: 'rmd' },
+      new StanChunkCodeLensProvider()
+    )
   );
 }
 

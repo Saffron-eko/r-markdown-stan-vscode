@@ -3,12 +3,20 @@
   "displayName": "RMarkdown Stan Highlighter",
   "description": "Syntax highlighting for Stan code chunks in R Markdown files.",
   "version": "0.0.1",
-  "engines": { "vscode": "^1.70.0" },
+  "engines": {
+    "vscode": "^1.70.0"
+  },
   "publisher": "local",
-  "categories": ["Programming Languages"],
+  "categories": [
+    "Programming Languages"
+  ],
   "main": "./extension.js",
   "activationEvents": [
-    "onCommand:rmdStan.checkCurrentChunk"
+    "onCommand:rmdStan.checkCurrentChunk",
+    "onLanguage:rmd"
+  ],
+  "extensionDependencies": [
+    "REditorSupport.r-syntax"
   ],
   "contributes": {
     "commands": [
@@ -21,7 +29,7 @@
       "editor/context": [
         {
           "command": "rmdStan.checkCurrentChunk",
-          "when": "editorLangId == markdown || editorLangId == rmd",
+          "when": "editorLangId == rmd",
           "group": "navigation"
         }
       ]
@@ -46,23 +54,23 @@
         "language": "stan",
         "scopeName": "source.stan",
         "path": "./syntaxes/stan.tmLanguage.json"
-      },
-      {
-        "scopeName": "text.rmarkdown.stan-injection",
-        "path": "./syntaxes/stan-injection.tmLanguage.json",
-        "injectTo": ["text.html.markdown", "text.md"],
-        "embeddedLanguages": {
-          "meta.embedded.block.stan": "stan"
-        }
       }
     ],
     "languages": [
       {
         "id": "stan",
-        "aliases": ["Stan", "stan"],
-        "extensions": [".stan"],
+        "aliases": [
+          "Stan",
+          "stan"
+        ],
+        "extensions": [
+          ".stan"
+        ],
         "configuration": "./language-configuration.json"
       }
     ]
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
   }
 }
