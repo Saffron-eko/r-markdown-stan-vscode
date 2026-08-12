@@ -6,7 +6,41 @@
   "engines": { "vscode": "^1.70.0" },
   "publisher": "local",
   "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:rmdStan.checkCurrentChunk"
+  ],
   "contributes": {
+    "commands": [
+      {
+        "command": "rmdStan.checkCurrentChunk",
+        "title": "R Markdown Stan: Check Current Chunk with RStan"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "rmdStan.checkCurrentChunk",
+          "when": "editorLangId == markdown || editorLangId == rmd",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "R Markdown Stan",
+      "properties": {
+        "rmdStan.rscriptPath": {
+          "type": "string",
+          "default": "Rscript",
+          "description": "Rscript executable name or absolute path. The selected R installation must provide the rstan package."
+        },
+        "rmdStan.keepTemporaryFiles": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep the temporary .stan and R files after checking, for debugging."
+        }
+      }
+    },
     "grammars": [
       {
         "language": "stan",
