@@ -1,8 +1,17 @@
 {
-  "name": "rmd-stan-highlighter",
-  "displayName": "RMarkdown Stan Highlighter",
-  "description": "Syntax highlighting for Stan code chunks in R Markdown files.",
+  "name": "r-markdown-stan",
+  "displayName": "R Markdown Stan",
+  "description": "Stan language support and RStan workflows for R Markdown in VS Code.",
   "version": "0.0.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Saffron-eko/r-markdown-stan-vscode.git"
+  },
+  "homepage": "https://github.com/Saffron-eko/r-markdown-stan-vscode#readme",
+  "bugs": {
+    "url": "https://github.com/Saffron-eko/r-markdown-stan-vscode/issues"
+  },
   "engines": {
     "vscode": "^1.70.0"
   },
